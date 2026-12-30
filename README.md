@@ -39,14 +39,14 @@ src/
 
 ```bash
 npm ci
-npm run dev:weapp      # 开发模式，产物输出到 dist/
+npm run dev:mp-weixin   # 开发模式，产物输出到 dist/
 npm run dev:h5         # 浏览器预览
 ```
 
 构建：
 
 ```bash
-npm run build:weapp    # 微信小程序，产物 dist/
+npm run build:mp-weixin   # 微信小程序，产物 dist/
 ```
 
 > 依赖安装必须走 `npm ci`。仓库内 `.npmrc` 已固定 `legacy-peer-deps=true`，用于绕开 Taro 模板自带的 webpack 版本冲突，请勿删除。
@@ -59,7 +59,7 @@ npm run build:weapp    # 微信小程序，产物 dist/
 | --- | --- |
 | Node / npm | 22.13.0 / 10.9.2（平台固定） |
 | 安装命令 | `npm ci` |
-| 构建脚本 | `build:weapp` |
+| 构建脚本 | `build:mp-weixin` |
 | 产物目录 | `dist` |
 | 必需文件 | `app.json`、`app.js` |
 
