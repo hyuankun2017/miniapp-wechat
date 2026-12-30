@@ -1,0 +1,48 @@
+@use '@/styles/variables.scss' as *;
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: 40rpx;
+  padding: 0 $spacing-sm;
+  border-radius: $radius-xs;
+  white-space: nowrap;
+}
+
+.text {
+  font-size: $font-size-xs;
+  font-weight: $font-weight-medium;
+  line-height: 1;
+}
+
+.primary {
+  background: $color-primary-soft;
+
+  .text {
+    color: $color-primary;
+  }
+}
+
+.success {
+  background: $color-success-soft;
+
+  .text {
+    color: $color-success;
+  }
+}
+
+.warning {
+  background: $color-warning-soft;
+
+  .text {
+    color: $color-warning;
+  }
+}
+
+.error {
+  background: $color-error-soft;
+
+  .text {
+    color: $color-error;
+  }
+}
