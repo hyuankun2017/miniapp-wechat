@@ -12,12 +12,16 @@ const TYPE_TEXT: Record<TodoType, string> = {
   APPROVAL: '待审批',
   BUILD_FAILED: '构建失败',
   RECONCILIATION: '待核对',
+  AUDIT_RESULT: '回填审核',
+  RELEASE_APPROVAL: '发布审批',
 };
 
 const TYPE_STYLE: Record<TodoType, string> = {
   APPROVAL: styles.typePrimary,
   BUILD_FAILED: styles.typeError,
   RECONCILIATION: styles.typeWarning,
+  AUDIT_RESULT: styles.typeWarning,
+  RELEASE_APPROVAL: styles.typePrimary,
 };
 
 const TodosPage: React.FC = () => {

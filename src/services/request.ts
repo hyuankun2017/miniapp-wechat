@@ -6,10 +6,9 @@ export const API_BASE_URL = 'http://47.113.204.30:8080';
 
 /**
  * 是否使用本地模拟数据。
- * 当前版本后端缺少发布单列表与审批接口，默认走 mock；
- * 等接口就绪后把该开关置为 false，并把下方各 service 的真实请求分支启用即可。
+ * 后端已提供发布单列表、详情、待办与审批接口，默认使用真实接口。
  */
-export const USE_MOCK = true;
+export const USE_MOCK = false;
 
 export const STORAGE_USER_KEY = 'release_user';
 export const STORAGE_CSRF_KEY = 'release_csrf';
@@ -30,29 +29,63 @@ export class ApiError extends Error {
   }
 }
 
-function readCookie(name: string): string {
-  // 微信小程序会自动维护 Cookie，CSRF Token 由 /api/v1/auth/csrf 下发的响应体携带
-  return Taro.getStorageSync<string>(`${STORAGE_CSRF_KEY}_${name}`) || '';
+interface ApiEnvelope<T> {
+  requestId: string;
+  data: T;
+}
+
+let csrfToken = '';
+let csrfPending: Promise<string> | null = null;
+
+/** 服务端统一使用 ApiResponse 包裹，这里剥离 requestId 后返回业务数据。 */
+function unwrap<T>(body: unknown): T {
+  if (body && typeof body === 'object' && 'data' in body) {
+    return (body as ApiEnvelope<T>).data;
+  }
+  return body as T;
 }
 
 function handleUnauthorized(): void {
+  csrfToken = '';
   Taro.removeStorageSync(STORAGE_USER_KEY);
   Taro.reLaunch({ url: '/pages/login/index' });
 }
 
-export async function request<T>(options: RequestOptions): Promise<T> {
+export function clearCsrfToken(): void {
+  csrfToken = '';
+}
+
+/** 获取 CSRF Token（Cookie + Header 双提交），写操作前必须调用。 */
+export async function ensureCsrfToken(): Promise<string> {
+  if (csrfToken) {
+    return csrfToken;
+  }
+  if (!csrfPending) {
+    csrfPending = requestRaw<{ token: string }>({ path: '/api/v1/auth/csrf' })
+      .then((response) => {
+        csrfToken = response.token;
+        return response.token;
+      })
+      .finally(() => {
+        csrfPending = null;
+      });
+  }
+  return csrfPending;
+}
+
+async function requestRaw<T>(options: RequestOptions): Promise<T> {
   const { path, method = 'GET', data } = options;
-  const csrfToken = readCookie('token');
+  const header: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (method !== 'GET' && csrfToken) {
+    header['X-XSRF-TOKEN'] = csrfToken;
+  }
   try {
     const response = await Taro.request({
       url: `${API_BASE_URL}${path}`,
       method,
       data,
       withCredentials: true,
-      header: {
-        'Content-Type': 'application/json',
-        ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}),
-      },
+      header,
     });
     if (response.statusCode === 401) {
       console.warn('[Request] 未登录或登录已过期', path);
@@ -64,7 +97,7 @@ export async function request<T>(options: RequestOptions): Promise<T> {
       console.error('[Request] 接口返回异常', path, response.statusCode, response.data);
       throw new ApiError(message, response.statusCode);
     }
-    return response.data as T;
+    return unwrap<T>(response.data);
   } catch (error) {
     if (error instanceof ApiError) {
       throw error;
@@ -72,6 +105,14 @@ export async function request<T>(options: RequestOptions): Promise<T> {
     console.error('[Request] 网络请求失败', path, error);
     throw new ApiError('网络异常，请稍后重试');
   }
+}
+
+export async function request<T>(options: RequestOptions): Promise<T> {
+  const method = options.method ?? 'GET';
+  if (method !== 'GET') {
+    await ensureCsrfToken();
+  }
+  return requestRaw<T>(options);
 }
 
 /** 模拟网络延迟，让加载态在预览中可见 */

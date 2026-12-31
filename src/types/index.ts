@@ -55,7 +55,7 @@ export interface OrderDetail {
   timeline: TimelineItem[];
 }
 
-export type TodoType = 'APPROVAL' | 'BUILD_FAILED' | 'RECONCILIATION';
+export type TodoType = 'APPROVAL' | 'BUILD_FAILED' | 'RECONCILIATION' | 'AUDIT_RESULT' | 'RELEASE_APPROVAL';
 
 export interface TodoItem {
   id: string;

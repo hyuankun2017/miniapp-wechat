@@ -1,6 +1,22 @@
 import type { UserProfile } from '@/types';
 import { mockUser } from '@/data/user';
-import { delay, request, saveUser, clearUser, USE_MOCK } from './request';
+import { clearCsrfToken, delay, request, saveUser, clearUser, USE_MOCK } from './request';
+
+interface ServerUser {
+  id: string;
+  loginName: string;
+  displayName: string;
+  status: string;
+}
+
+function toProfile(user: ServerUser): UserProfile {
+  return {
+    id: user.id,
+    loginName: user.loginName,
+    displayName: user.displayName,
+    roleName: '平台成员',
+  };
+}
 
 export interface LoginResult {
   user: UserProfile;
@@ -29,11 +45,11 @@ export async function login(loginName: string, password: string): Promise<UserPr
     return user;
   }
 
-  const user = await request<UserProfile>({
+  const user = toProfile(await request<ServerUser>({
     path: '/api/v1/auth/login',
     method: 'POST',
     data: { loginName: loginName.trim(), password },
-  });
+  }));
   saveUser(user);
   console.info('[Auth] 登录成功', user.loginName);
   return user;
@@ -45,7 +61,7 @@ export async function fetchProfile(): Promise<UserProfile> {
     await delay(120);
     return mockUser;
   }
-  return request<UserProfile>({ path: '/api/v1/auth/me' });
+  return toProfile(await request<ServerUser>({ path: '/api/v1/auth/me' }));
 }
 
 /** 退出登录。真实接口：POST /api/v1/auth/logout */
@@ -57,5 +73,6 @@ export async function logout(): Promise<void> {
       console.error('[Auth] 退出登录接口失败，继续清理本地状态', error);
     }
   }
+  clearCsrfToken();
   clearUser();
 }

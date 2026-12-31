@@ -1,56 +1,99 @@
-import type { OrderDetail, ReleaseOrder, TodoItem } from '@/types';
-import { mockOrders, mockOrderDetail } from '@/data/orders';
-import { mockTodos } from '@/data/todos';
-import { delay, request, USE_MOCK } from './request';
+import type { OrderDetail, OrderStatus, Platform, ReleaseOrder, TodoItem, TodoType } from '@/types';
+import { request } from './request';
 
-/** 发布单列表。真实接口：GET /api/v1/projects/{projectId}/release-orders */
+interface ServerOrder {
+  id: string;
+  projectId: string;
+  projectName: string | null;
+  platform: Platform;
+  appId: string | null;
+  appName: string | null;
+  versionNo: string | null;
+  commitSha: string | null;
+  stage: string;
+  orderStatus: OrderStatus;
+  applicantName: string | null;
+  currentUploadVersion: string | null;
+  currentOnlineVersion: string | null;
+  blockerReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface ServerOrderDetail {
+  order: ServerOrder;
+  buildTask: OrderDetail['buildTask'];
+  timeline: OrderDetail['timeline'];
+}
+
+interface ServerTodo {
+  id: string;
+  orderId: string;
+  projectId: string;
+  type: TodoType;
+  title: string;
+  projectName: string | null;
+  versionName: string | null;
+  applicantName: string | null;
+  submittedAt: string;
+}
+
+function toReleaseOrder(order: ServerOrder): ReleaseOrder {
+  return {
+    id: order.id,
+    orderNo: `#${order.id}`,
+    projectName: order.projectName ?? '未命名项目',
+    projectCode: order.projectId,
+    platform: order.platform,
+    versionName: order.versionNo ?? '—',
+    versionCode: order.currentUploadVersion ?? '',
+    commitSha: order.commitSha ?? '',
+    status: order.orderStatus,
+    applicant: order.applicantName ?? '—',
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
+    remark: order.blockerReason ?? undefined,
+  };
+}
+
+/** 发布单列表：GET /api/v1/release-orders */
 export async function fetchOrders(): Promise<ReleaseOrder[]> {
-  if (USE_MOCK) {
-    await delay();
-    return mockOrders;
-  }
-  return request<ReleaseOrder[]>({ path: '/api/v1/release-orders' });
+  const rows = await request<ServerOrder[]>({ path: '/api/v1/release-orders' });
+  return rows.map(toReleaseOrder);
 }
 
-/** 发布单详情。真实接口：GET /api/v1/projects/{projectId}/release-orders/{orderId} */
+/** 发布单详情：GET /api/v1/release-orders/{orderId} */
 export async function fetchOrderDetail(orderId: string): Promise<OrderDetail> {
-  if (USE_MOCK) {
-    await delay(260);
-    const detail = mockOrderDetail(orderId);
-    if (!detail) {
-      throw new Error('发布单不存在');
-    }
-    return detail;
-  }
-  return request<OrderDetail>({ path: `/api/v1/release-orders/${orderId}` });
+  const detail = await request<ServerOrderDetail>({ path: `/api/v1/release-orders/${orderId}` });
+  return {
+    order: toReleaseOrder(detail.order),
+    buildTask: detail.buildTask ?? null,
+    timeline: detail.timeline ?? [],
+  };
 }
 
-/** 待办列表。真实接口规划中：GET /api/v1/approvals/todos */
+/** 待办列表：GET /api/v1/approvals/todos */
 export async function fetchTodos(): Promise<TodoItem[]> {
-  if (USE_MOCK) {
-    await delay();
-    return mockTodos;
-  }
-  return request<TodoItem[]>({ path: '/api/v1/approvals/todos' });
+  const rows = await request<ServerTodo[]>({ path: '/api/v1/approvals/todos' });
+  return rows.map((todo) => ({
+    id: todo.id,
+    orderId: todo.orderId,
+    type: todo.type,
+    title: todo.title,
+    projectName: todo.projectName ?? '—',
+    versionName: todo.versionName ?? '—',
+    applicant: todo.applicantName ?? '—',
+    submittedAt: todo.submittedAt,
+  }));
 }
 
-/** 审批通过。真实接口规划中：POST /api/v1/release-orders/{orderId}/actions/approve */
+/** 审批通过：POST /api/v1/release-orders/{orderId}/actions/approve */
 export async function approveOrder(orderId: string): Promise<void> {
-  if (USE_MOCK) {
-    await delay(300);
-    console.info('[Order] 审批通过（mock）', orderId);
-    return;
-  }
   await request({ path: `/api/v1/release-orders/${orderId}/actions/approve`, method: 'POST' });
 }
 
-/** 审批驳回。真实接口规划中：POST /api/v1/release-orders/{orderId}/actions/reject */
+/** 审批驳回：POST /api/v1/release-orders/{orderId}/actions/reject */
 export async function rejectOrder(orderId: string, reason: string): Promise<void> {
-  if (USE_MOCK) {
-    await delay(300);
-    console.info('[Order] 审批驳回（mock）', orderId, reason);
-    return;
-  }
   await request({
     path: `/api/v1/release-orders/${orderId}/actions/reject`,
     method: 'POST',
